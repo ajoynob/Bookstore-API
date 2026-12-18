@@ -1,0 +1,121 @@
+### Bookstore API requests
+# For the VS Code "REST Client" extension (humao.rest-client).
+# Start the API, then click "Send Request" above each block.
+# Run "Login" before anything that needs a token, and "Create a book"
+# before the requests that use its id. Change @host if you changed API_PORT.
+
+@host = http://127.0.0.1:8000
+@api = {{host}}/api/v1
+@username = alice
+@password = s3cret-pass
+
+
+############################ Health ############################
+
+### Is the process up?
+GET {{host}}/health/live
+
+### Is the database reachable?
+GET {{host}}/health/ready
+
+
+############################ Auth ##############################
+
+### Register (201; 409 if you run it twice)
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Login (the token is reused below)
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Who am I?
+GET {{api}}/auth/me
+Authorization: Bearer {{login.response.body.access_token}}
+
+
+############################ Books #############################
+
+### Create a book (201; 409 if it already exists)
+# @name createBook
+POST {{api}}/books
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "book_name": "clean code",
+  "price": 29.90,
+  "author": "robert martin",
+  "genre": "tech"
+}
+
+### List books (public)
+GET {{api}}/books?limit=20&offset=0
+
+### Read one (public)
+GET {{api}}/books/{{createBook.response.body.id}}
+
+### Update (replaces all fields)
+PUT {{api}}/books/{{createBook.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "book_name": "clean code",
+  "price": 25.00,
+  "author": "robert martin",
+  "genre": "tech"
+}
+
+### Delete (204)
+DELETE {{api}}/books/{{createBook.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+
+######################## Expected errors #######################
+
+### 401: wrong password
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "wrong-password"
+}
+
+### 401: write without a token
+POST {{api}}/books
+Content-Type: application/json
+
+{
+  "book_name": "no token",
+  "price": 1,
+  "author": "nobody",
+  "genre": "tech"
+}
+
+### 400: invalid fields
+POST {{api}}/books
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "book_name": "",
+  "price": -1,
+  "author": "x",
+  "genre": "tech"
+}
+
+### 404: unknown book
+GET {{api}}/books/999999
